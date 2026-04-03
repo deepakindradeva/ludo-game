@@ -20,6 +20,9 @@ export const PLAYER_START: Record<PlayerColor, number> = {
 // Safe cells (absolute track indices) — includes every player's start cell
 export const SAFE_CELLS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 
+// Extra safe cells marked with a star on the board — tokens here cannot be captured
+export const STAR_SAFE_CELLS = new Set([3, 10, 17, 24, 31, 38, 45, 50]);
+
 // Vivid colours matching the reference image
 export const PLAYER_HEX: Record<PlayerColor, string> = {
   yellow: '#f5c40a',
@@ -70,10 +73,10 @@ export const HOME_COLS_CORRECTED: Record<PlayerColor, [number, number][]> = {
 
 // ─── Yard token slots (inside each corner's inner white pad) ─────────────────
 export const YARD_POSITIONS: Record<PlayerColor, [number, number][]> = {
-  yellow: [[2,1],[4,1],[2,3],[4,3]],    // TL corner
-  blue:   [[10,1],[12,1],[10,3],[12,3]], // TR corner
-  green:  [[2,11],[4,11],[2,13],[4,13]], // BL corner
-  red:    [[10,11],[12,11],[10,13],[12,13]], // BR corner
+  yellow: [[1,1],[4,1],[1,4],[4,4]],    // TL corner — extreme corners of inner 4×4 block
+  blue:   [[10,1],[13,1],[10,4],[13,4]], // TR corner
+  green:  [[1,10],[4,10],[1,13],[4,13]], // BL corner
+  red:    [[10,10],[13,10],[10,13],[13,13]], // BR corner
 };
 
 export const CENTER_POS: [number, number] = [7, 7];

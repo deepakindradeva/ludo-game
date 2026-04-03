@@ -1,5 +1,5 @@
 // Server-side in-memory room store (singleton — survives across API requests in dev)
-import { PlayerColor, PLAYERS, TOKENS_PER_PLAYER, TRACK_LENGTH, HOME_COL_LENGTH, SAFE_CELLS, getTrackPos } from './ludo-constants';
+import { PlayerColor, PLAYERS, TOKENS_PER_PLAYER, TRACK_LENGTH, HOME_COL_LENGTH, SAFE_CELLS, STAR_SAFE_CELLS, getTrackPos } from './ludo-constants';
 
 export type TokenPhase = 'yard' | 'track' | 'home_col' | 'done';
 export interface TokenState { phase: TokenPhase; progress: number; }
@@ -82,7 +82,7 @@ function doCapture(
 ): { tokens: Record<PlayerColor, TokenState[]>; captured: boolean } {
   if (moved.phase !== 'track') return { tokens: allTokens, captured: false };
   const absPos = getTrackPos(player, moved.progress);
-  if (SAFE_CELLS.has(absPos)) return { tokens: allTokens, captured: false };
+  if (SAFE_CELLS.has(absPos) || STAR_SAFE_CELLS.has(absPos)) return { tokens: allTokens, captured: false };
   let captured = false;
   const newTokens = { ...allTokens };
   for (const opp of PLAYERS) {

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import {
   PlayerColor, PLAYERS, TOKENS_PER_PLAYER, TRACK_LENGTH,
-  HOME_COL_LENGTH, PLAYER_START, SAFE_CELLS, getTrackPos
+  HOME_COL_LENGTH, PLAYER_START, SAFE_CELLS, STAR_SAFE_CELLS, getTrackPos
 } from '@/lib/ludo-constants';
 
 export type TokenPhase = 'yard' | 'track' | 'home_col' | 'done';
@@ -24,6 +24,7 @@ export interface GameState {
   movableTokens: number[];
   winner: PlayerColor | null;
   consecutiveSixes: number;
+  scores: Record<PlayerColor, number>;
 
   rollDice: () => void;
   moveToken: (tokenIndex: number) => void;
@@ -90,7 +91,7 @@ function checkCapture(
   if (movedToken.phase !== 'track') return { tokens: allTokens, captured: false };
 
   const absPos = getTrackPos(player, movedToken.progress);
-  if (SAFE_CELLS.has(absPos)) return { tokens: allTokens, captured: false };
+  if (SAFE_CELLS.has(absPos) || STAR_SAFE_CELLS.has(absPos)) return { tokens: allTokens, captured: false };
 
   let captured = false;
   const newTokens = { ...allTokens };
@@ -122,6 +123,10 @@ function nextPlayer(current: PlayerColor): PlayerColor {
   return PLAYERS[(PLAYERS.indexOf(current) + 1) % PLAYERS.length];
 }
 
+function initScores(): Record<PlayerColor, number> {
+  return { red: 0, blue: 0, yellow: 0, green: 0 };
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   tokens: initAllTokens(),
   currentPlayer: 'red',
@@ -131,14 +136,18 @@ export const useGameStore = create<GameState>((set, get) => ({
   movableTokens: [],
   winner: null,
   consecutiveSixes: 0,
+  scores: initScores(),
 
   rollDice: () => {
-    const { currentPlayer, tokens, gamePhase, consecutiveSixes } = get();
+    const { currentPlayer, tokens, gamePhase, consecutiveSixes, scores } = get();
     if (gamePhase !== 'rolling') return;
 
     const dice = Math.floor(Math.random() * 6) + 1;
     const isSix = dice === 6;
     const newConsecutive = isSix ? consecutiveSixes + 1 : 0;
+    const newScores = isSix
+      ? { ...scores, [currentPlayer]: scores[currentPlayer] + 50 }
+      : scores;
 
     // 3 consecutive sixes = forfeit turn
     if (newConsecutive >= 3) {
@@ -149,6 +158,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         currentPlayer: nextPlayer(currentPlayer),
         gamePhase: 'rolling',
         movableTokens: [],
+        scores: newScores,
       });
       return;
     }
@@ -164,6 +174,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         gamePhase: 'rolling',
         movableTokens: [],
         currentPlayer: isSix ? currentPlayer : nextPlayer(currentPlayer),
+        scores: newScores,
       });
       return;
     }
@@ -182,9 +193,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       const { tokens: afterCapture, captured } = checkCapture(currentPlayer, movedToken, newTokens);
       newTokens = afterCapture;
 
+      let scoreAfterMove = { ...newScores };
+      if (captured) scoreAfterMove[currentPlayer] += 200;
+      if (movedToken.phase === 'done') scoreAfterMove[currentPlayer] += 500;
+
       const winner = checkWinner(newTokens);
       if (winner) {
-        set({ tokens: newTokens, diceValue: dice, winner, gamePhase: 'finished' });
+        set({ tokens: newTokens, diceValue: dice, winner, gamePhase: 'finished', scores: scoreAfterMove });
         return;
       }
 
@@ -197,6 +212,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         gamePhase: 'rolling',
         movableTokens: [],
         currentPlayer: anotherTurn ? currentPlayer : nextPlayer(currentPlayer),
+        scores: scoreAfterMove,
       });
       return;
     }
@@ -207,11 +223,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       consecutiveSixes: newConsecutive,
       gamePhase: 'moving',
       movableTokens: movable,
+      scores: newScores,
     });
   },
 
   moveToken: (tokenIndex: number) => {
-    const { currentPlayer, tokens, diceValue, movableTokens, rolledSix, consecutiveSixes } = get();
+    const { currentPlayer, tokens, diceValue, movableTokens, rolledSix, consecutiveSixes, scores } = get();
     if (!movableTokens.includes(tokenIndex)) return;
 
     const token = tokens[currentPlayer][tokenIndex];
@@ -225,9 +242,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     const { tokens: afterCapture, captured } = checkCapture(currentPlayer, movedToken, newTokens);
     newTokens = afterCapture;
 
+    const newScores = { ...scores };
+    if (captured) newScores[currentPlayer] += 200;
+    if (movedToken.phase === 'done') newScores[currentPlayer] += 500;
+
     const winner = checkWinner(newTokens);
     if (winner) {
-      set({ tokens: newTokens, winner, gamePhase: 'finished' });
+      set({ tokens: newTokens, winner, gamePhase: 'finished', scores: newScores });
       return;
     }
 
@@ -239,6 +260,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       rolledSix: false,
       consecutiveSixes: anotherTurn ? consecutiveSixes : 0,
       currentPlayer: anotherTurn ? currentPlayer : nextPlayer(currentPlayer),
+      scores: newScores,
     });
   },
 
@@ -252,6 +274,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       movableTokens: [],
       winner: null,
       consecutiveSixes: 0,
+      scores: initScores(),
     });
   },
 }));
